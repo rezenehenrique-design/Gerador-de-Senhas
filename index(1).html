@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gerador de Senhas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: coluna única centrada; cartão do resultado no topo, painel de opções abaixo, em duas colunas no desktop. */
+:root {
+  --bg: #eef2f6;
+  --panel: #ffffff;
+  --panel-2: #f5f8fb;
+  --ink: #0e1c2b;
+  --muted: #55657a;
+  --line: #d6dfe9;
+  --accent: #1f56e0;
+  --accent-ink: #ffffff;
+  --weak: #d6372f;
+  --mid: #d99100;
+  --strong: #1a9a55;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #08121e; --panel: #0e1f33; --panel-2: #0a192a; --ink: #e8f0fa; --muted: #93a6bd;
+    --line: #1f3550; --accent: #5b92ff; --accent-ink: #06101d;
+    --weak: #ff6b63; --mid: #f2b84a; --strong: #3fd283;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #08121e; --panel: #0e1f33; --panel-2: #0a192a; --ink: #e8f0fa; --muted: #93a6bd;
+  --line: #1f3550; --accent: #5b92ff; --accent-ink: #06101d;
+  --weak: #ff6b63; --mid: #f2b84a; --strong: #3fd283;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+  padding-block: 40px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 880px; margin: 0 auto; display: grid; gap: 20px; }
+header { display: flex; align-items: center; gap: 14px; }
+.mark { width: 44px; height: 44px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
+h1 { font-family: var(--font-display); font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.15; margin: 0; text-wrap: balance; }
+header p { margin: 2px 0 0; color: var(--muted); font-size: 0.95rem; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px; min-width: 0; }
+h2 { font-family: var(--font-display); font-size: 1.15rem; margin: 0 0 18px; }
+.results { display: grid; gap: 10px; }
+.pw-row { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 8px 8px 16px; min-width: 0; }
+.pw-text { flex: 1; min-width: 0; font-family: var(--font-mono); font-weight: 700; font-size: clamp(1.1rem, 3.6vw, 1.6rem); letter-spacing: 0.03em; overflow-wrap: anywhere; user-select: all; }
+.results.multi .pw-text { font-size: 1.05rem; }
+button { font: inherit; cursor: pointer; }
+.icon-btn, .btn { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 9px; min-height: 42px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.92rem; }
+.icon-btn:hover, .btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+.status { color: var(--strong); font-weight: 600; font-size: 0.9rem; min-height: 1.4em; }
+
+.strength { margin-top: 18px; }
+.strength-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; color: var(--muted); margin-bottom: 8px; }
+.strength-head strong { color: var(--ink); font-family: var(--font-display); font-size: 1rem; }
+.bar { height: 12px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; }
+.bar > span { display: block; height: 100%; width: 0; background: var(--weak); transition: width 0.25s ease, background-color 0.25s ease; }
+.scale { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 28px 32px; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding: 0; margin-bottom: 12px; }
+.length { display: flex; align-items: center; gap: 14px; }
+.length input[type="number"] { width: 74px; min-height: 42px; text-align: center; font: 600 1rem var(--font-mono); background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); border-radius: 9px; }
+input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); height: 28px; }
+.choice { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; }
+.choice input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.choice small { color: var(--muted); margin-left: auto; font-family: var(--font-mono); font-size: 0.8rem; }
+.choice.off { opacity: 0.5; cursor: not-allowed; }
+.hint { color: var(--muted); font-size: 0.85rem; margin: 10px 0 0; }
+.qty { display: flex; align-items: center; gap: 10px; }
+.qty input { width: 74px; min-height: 42px; text-align: center; font: 600 1rem var(--font-mono); background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); border-radius: 9px; }
+footer { color: var(--muted); font-size: 0.85rem; }
+@media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } }
+</style>
+<style>:root{color-scheme:light}body{margin:0}</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="mark" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+    </div>
+    <div>
+      <h1>Gerador de Senhas</h1>
+      <p>Gere senhas aleatórias e seguras. Nada sai do seu navegador.</p>
+    </div>
+  </header>
+
+  <section class="card" aria-labelledby="res-title">
+    <h2 id="res-title">Sua senha</h2>
+    <div class="results" id="results" aria-live="polite"></div>
+    <div class="actions">
+      <button class="btn primary" id="gen" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+        Gerar nova senha
+      </button>
+      <button class="btn" id="copyall" type="button" hidden>Copiar todas</button>
+      <span class="status" id="status" role="status"></span>
+    </div>
+    <div class="strength">
+      <div class="strength-head">
+        <span>Força da senha: <strong id="s-label">—</strong></span>
+        <span id="s-detail"></span>
+      </div>
+      <div class="bar" role="progressbar" aria-label="Força da senha" aria-valuemin="0" aria-valuemax="128" id="bar"><span id="bar-fill"></span></div>
+      <div class="scale"><span>Fraca</span><span>Média</span><span>Forte</span></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="opt-title">
+    <h2 id="opt-title">Personalize sua senha</h2>
+    <div class="options">
+      <fieldset>
+        <legend>Tamanho</legend>
+        <div class="length">
+          <input type="range" id="len-range" min="4" max="64" value="16" aria-label="Tamanho da senha">
+          <input type="number" id="len-num" min="4" max="64" value="16" aria-label="Número de caracteres">
+        </div>
+        <p class="hint">De 4 a 64 caracteres. Use 16 ou mais para contas importantes.</p>
+        <div class="qty" style="margin-top:20px">
+          <label for="qty">Quantidade de senhas</label>
+          <input type="number" id="qty" min="1" max="10" value="1">
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Caracteres utilizados</legend>
+        <label class="choice"><input type="checkbox" id="c-up" checked> Letras maiúsculas <small>A–Z</small></label>
+        <label class="choice"><input type="checkbox" id="c-low" checked> Letras minúsculas <small>a–z</small></label>
+        <label class="choice" id="l-num"><input type="checkbox" id="c-num" checked> Números <small>0–9</small></label>
+        <label class="choice" id="l-sym"><input type="checkbox" id="c-sym"> Símbolos <small>!@#$</small></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Facilidade</legend>
+        <label class="choice"><input type="radio" name="mode" value="all" checked> Todos os caracteres</label>
+        <label class="choice"><input type="radio" name="mode" value="read"> Fácil de ler</label>
+        <label class="choice"><input type="radio" name="mode" value="say"> Fácil de falar</label>
+        <p class="hint" id="mode-hint">Usa todos os tipos marcados, sem restrições.</p>
+      </fieldset>
+    </div>
+  </section>
+
+  <footer>As senhas são criadas com o gerador aleatório criptográfico do navegador e não são enviadas nem guardadas.</footer>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var SETS = {
+    up: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    low: "abcdefghijklmnopqrstuvwxyz",
+    num: "0123456789",
+    sym: "!@#$%&*?+-=_.,;:^~"
+  };
+  var AMBIGUOUS = /[Il1|O0oS5B8Z2]/g;
+  var MODE_HINT = {
+    all: "Usa todos os tipos marcados, sem restrições.",
+    read: "Remove caracteres parecidos, como I, l, 1, O, 0 e o.",
+    say: "Usa só letras, fáceis de ditar em voz alta. Números e símbolos ficam desativados."
+  };
+  var current = [];
+
+  function randInt(max) {
+    var lim = Math.floor(4294967296 / max) * max, buf = new Uint32Array(1);
+    do { crypto.getRandomValues(buf); } while (buf[0] >= lim);
+    return buf[0] % max;
+  }
+  function mode() { return document.querySelector('input[name="mode"]:checked').value; }
+  function clamp(v, lo, hi) { v = parseInt(v, 10); if (isNaN(v)) v = lo; return Math.min(hi, Math.max(lo, v)); }
+
+  function activePools() {
+    var m = mode(), pools = [];
+    [["up", "c-up"], ["low", "c-low"], ["num", "c-num"], ["sym", "c-sym"]].forEach(function (p) {
+      if (!$(p[1]).checked) return;
+      if (m === "say" && (p[0] === "num" || p[0] === "sym")) return;
+      var chars = SETS[p[0]];
+      if (m === "read") chars = chars.replace(AMBIGUOUS, "");
+      if (chars.length) pools.push(chars);
+    });
+    return pools;
+  }
+
+  function makeOne(pools, len) {
+    var all = pools.join(""), out = [], i;
+    pools.forEach(function (p) { out.push(p[randInt(p.length)]); });
+    while (out.length < len) out.push(all[randInt(all.length)]);
+    for (i = out.length - 1; i > 0; i--) {
+      var j = randInt(i + 1), t = out[i]; out[i] = out[j]; out[j] = t;
+    }
+    return out.slice(0, len).join("");
+  }
+
+  function crackTime(bits) {
+    var s = Math.pow(2, bits) / 2 / 1e10;
+    if (s < 1) return "menos de 1 segundo";
+    var u = [["segundos", 60], ["minutos", 60], ["horas", 24], ["dias", 365], ["anos", 1000], ["milênios", 1e6]], v = s, i;
+    for (i = 0; i < u.length; i++) {
+      if (v < u[i][1] || i === u.length - 1) {
+        if (v > 1e9) return "mais que a idade do universo";
+        return "cerca de " + (v < 10 ? v.toFixed(1).replace(".", ",") : Math.round(v).toLocaleString("pt-BR")) + " " + u[i][0];
+      }
+      v /= u[i][1];
+    }
+  }
+
+  function renderStrength(bits) {
+    var label, color;
+    if (bits < 45) { label = "Fraca"; color = "var(--weak)"; }
+    else if (bits < 70) { label = "Média"; color = "var(--mid)"; }
+    else if (bits < 100) { label = "Forte"; color = "var(--strong)"; }
+    else { label = "Muito forte"; color = "var(--strong)"; }
+    $("s-label").textContent = label;
+    $("s-label").style.color = color;
+    $("bar-fill").style.width = Math.min(100, bits / 128 * 100) + "%";
+    $("bar-fill").style.background = color;
+    $("bar").setAttribute("aria-valuenow", Math.round(bits));
+    $("s-detail").textContent = Math.round(bits) + " bits de entropia · quebra em " + crackTime(bits);
+  }
+
+  function copy(text) {
+    function done() { flash("Copiado!"); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy") ? done() : flash("Selecione e copie manualmente."); } catch (e) { flash("Selecione e copie manualmente."); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else fallback();
+  }
+  var flashT;
+  function flash(msg) {
+    $("status").textContent = msg;
+    clearTimeout(flashT);
+    flashT = setTimeout(function () { $("status").textContent = ""; }, 2000);
+  }
+
+  function generate() {
+    var len = clamp($("len-num").value, 4, 64), n = clamp($("qty").value, 1, 10), pools = activePools(), box = $("results");
+    if (!pools.length) {
+      box.textContent = "Marque ao menos um tipo de caractere.";
+      return;
+    }
+    var size = pools.join("").length;
+    current = [];
+    for (var i = 0; i < n; i++) current.push(makeOne(pools, len));
+    box.className = "results" + (n > 1 ? " multi" : "");
+    box.textContent = "";
+    current.forEach(function (pw) {
+      var row = document.createElement("div"); row.className = "pw-row";
+      var t = document.createElement("span"); t.className = "pw-text"; t.textContent = pw;
+      var b = document.createElement("button"); b.type = "button"; b.className = "icon-btn"; b.setAttribute("aria-label", "Copiar senha");
+      b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copiar';
+      b.addEventListener("click", function () { copy(pw); });
+      row.appendChild(t); row.appendChild(b); box.appendChild(row);
+    });
+    $("copyall").hidden = n < 2;
+    renderStrength(len * Math.log2(size));
+  }
+
+  function syncModeUI() {
+    var say = mode() === "say";
+    ["c-num", "c-sym"].forEach(function (id) { $(id).disabled = say; });
+    $("l-num").classList.toggle("off", say);
+    $("l-sym").classList.toggle("off", say);
+    $("mode-hint").textContent = MODE_HINT[mode()];
+  }
+
+  // mantém ao menos um tipo marcado
+  ["c-up", "c-low", "c-num", "c-sym"].forEach(function (id) {
+    $(id).addEventListener("change", function (e) {
+      if (!activePools().length) { e.target.checked = true; flash("Mantenha ao menos um tipo marcado."); return; }
+      generate();
+    });
+  });
+  document.querySelectorAll('input[name="mode"]').forEach(function (r) {
+    r.addEventListener("change", function () {
+      syncModeUI();
+      if (!activePools().length) { $("c-low").checked = true; }
+      generate();
+    });
+  });
+  $("len-range").addEventListener("input", function () { $("len-num").value = this.value; generate(); });
+  $("len-num").addEventListener("input", function () {
+    if (this.value === "") return;
+    var v = clamp(this.value, 4, 64); $("len-range").value = v; generate();
+  });
+  $("len-num").addEventListener("blur", function () { this.value = clamp(this.value, 4, 64); $("len-range").value = this.value; });
+  $("qty").addEventListener("input", function () { if (this.value !== "") generate(); });
+  $("qty").addEventListener("blur", function () { this.value = clamp(this.value, 1, 10); generate(); });
+  $("gen").addEventListener("click", generate);
+  $("copyall").addEventListener("click", function () { copy(current.join("\n")); });
+
+  syncModeUI();
+  generate();
+})();
+</script>
+
+</body>
+</html>
